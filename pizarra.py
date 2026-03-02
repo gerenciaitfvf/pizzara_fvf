@@ -1,13 +1,13 @@
-import tkinter as tk
-from tkinter import filedialog, messagebox
-from time import time
-import os
 import sys
-from PIL import Image, ImageTk 
+import os
+from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, 
+                             QHBoxLayout, QPushButton, QLabel, QDialog, 
+                             QLineEdit, QFileDialog, QMessageBox, QFrame, QGroupBox)
+from PyQt5.QtCore import QTimer, Qt, QSize
+from PyQt5.QtGui import QPainter, QFont, QPixmap, QColor, QFontDatabase, QIcon
+from PIL import Image
 
-# =========================================================
-# FUNCIÓN CLAVE PARA PYINSTALLER
-# =========================================================
+
 def resource_path(relative_path):
     try:
         base_path = sys._MEIPASS
@@ -15,117 +15,176 @@ def resource_path(relative_path):
         base_path = os.path.abspath(".")
     return os.path.join(base_path, relative_path)
 
-# =========================================================
-# CLASE 1: VENTANA DE CONTROL
-# =========================================================
-class ControlPanel:
-    def __init__(self, master, app_ref):
-        self.master = master
-        self.app = app_ref
+
+ESTILOS = """
+QWidget {
+    background-color: #1e1e2e;
+    color: #cdd6f4;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 12px;
+}
+
+QGroupBox {
+    border: 2px solid #45475a;
+    border-radius: 10px;
+    margin-top: 10px;
+    padding-top: 10px;
+    font-weight: bold;
+    font-size: 13px;
+}
+
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top center;
+    padding: 0 10px;
+    color: #89b4fa;
+}
+
+QPushButton {
+    background-color: #313244;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    color: #cdd6f4;
+    font-weight: bold;
+    min-width: 80px;
+    min-height: 35px;
+}
+
+QPushButton:hover {
+    background-color: #45475a;
+}
+
+QPushButton:pressed {
+    background-color: #585b70;
+}
+
+QPushButton:disabled {
+    background-color: #313244;
+    color: #6c7086;
+}
+
+QPushButton#btn_iniciar {
+    background-color: #40a02b;
+    color: white;
+}
+
+QPushButton#btn_iniciar:hover {
+    background-color: #4caf50;
+}
+
+QPushButton#btn_pausar {
+    background-color: #df8e1d;
+    color: white;
+}
+
+QPushButton#btn_pausar:hover {
+    background-color: #ff9800;
+}
+
+QPushButton#btn_reiniciar {
+    background-color: #d20f39;
+    color: white;
+}
+
+QPushButton#btn_reiniciar:hover {
+    background-color: #e91e63;
+}
+
+QPushButton#btn_cerrar {
+    background-color: #d20f39;
+    color: white;
+}
+
+QPushButton#btn_cerrar:hover {
+    background-color: #e91e63;
+}
+
+QPushButton#btn_maximizar {
+    background-color: #1e66f5;
+    color: white;
+}
+
+QPushButton#btn_maximizar:hover {
+    background-color: #2196f3;
+}
+
+QPushButton#btn_fondo {
+    background-color: #179299;
+    color: white;
+}
+
+QPushButton#btn_fondo:hover {
+    background-color: #00bcd4;
+}
+
+QPushButton#btn_mas {
+    background-color: #40a02b;
+    color: white;
+    min-width: 50px;
+}
+
+QPushButton#btn_mas:hover {
+    background-color: #4caf50;
+}
+
+QPushButton#btn_menos {
+    background-color: #d20f39;
+    color: white;
+    min-width: 50px;
+}
+
+QPushButton#btn_menos:hover {
+    background-color: #e91e63;
+}
+
+QLineEdit {
+    background-color: #313244;
+    border: 2px solid #45475a;
+    border-radius: 6px;
+    padding: 8px;
+    color: #cdd6f4;
+    font-size: 14px;
+}
+
+QLineEdit:focus {
+    border-color: #89b4fa;
+}
+
+QLabel {
+    color: #cdd6f4;
+}
+
+QLabel#lbl_titulo {
+    font-size: 18px;
+    font-weight: bold;
+    color: #89b4fa;
+}
+
+QLabel#lbl_equipo_local {
+    color: #40a02b;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+QLabel#lbl_equipo_visita {
+    color: #1e66f5;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+QDialog {
+    background-color: #1e1e2e;
+}
+"""
+
+
+class PizarraWidget(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Pizarra de Fútbol")
+        self.setGeometry(100, 100, 800, 600)
         
-        master.title("Control de Pizarra")
-        master.geometry("400x400")
-        master.attributes('-topmost', True)
-        
-        self.frame_controles = tk.Frame(master, bg="lightgray")
-        self.frame_controles.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
-        
-        # --- Fila 1: Visualización ---
-        frame_visualizacion = tk.Frame(self.frame_controles, bg="lightgray")
-        frame_visualizacion.pack(pady=5)
-
-        self.btn_maximizar = tk.Button(frame_visualizacion, text="🖥️ Full Screen", command=self.app.maximizar_pizarra, font=("Arial", 10, "bold"), fg="blue")
-        self.btn_maximizar.pack(side=tk.LEFT, padx=5)
-        
-        self.btn_cerrar = tk.Button(frame_visualizacion, text="❌ Cerrar", command=self.cerrar_pizarra, font=("Arial", 10, "bold"), fg="red")
-        self.btn_cerrar.pack(side=tk.RIGHT, padx=5)
-        
-        # --- Fila 2: Tiempo y Periodo ---
-        frame_tiempo = tk.Frame(self.frame_controles, bg="lightgray")
-        frame_tiempo.pack(pady=5)
-        
-        self.btn_iniciar = tk.Button(frame_tiempo, text="▶️ Iniciar", command=self.app.iniciar_tiempo, font=("Arial", 10))
-        self.btn_iniciar.pack(side=tk.LEFT, padx=5)
-        self.btn_pausar = tk.Button(frame_tiempo, text="⏸️ Pausar", command=self.app.pausar_tiempo, state=tk.DISABLED, font=("Arial", 10))
-        self.btn_pausar.pack(side=tk.LEFT, padx=5)
-        
-        # --- Fila 3: Ajustes Extra ---
-        frame_ajustes = tk.Frame(self.frame_controles, bg="lightgray")
-        frame_ajustes.pack(pady=5)
-
-        self.btn_ajustar_manual = tk.Button(frame_ajustes, text="⏱️ Ajustar Tiempo", command=self.abrir_dialogo_tiempo, font=("Arial", 10, "bold"), bg="#eee")
-        self.btn_ajustar_manual.pack(side=tk.LEFT, padx=5)
-
-        self.btn_siguiente_periodo = tk.Button(frame_ajustes, text="Sig. Periodo", command=self.app.avanzar_periodo, state=tk.DISABLED, font=("Arial", 10))
-        self.btn_siguiente_periodo.pack(side=tk.LEFT, padx=5)
-        
-        # --- Fila 4: Marcador ---
-        frame_marcador = tk.Frame(self.frame_controles, bg="lightgray")
-        frame_marcador.pack(pady=10)
-        
-        tk.Label(frame_marcador, text="Local", bg="lightgray", font=("Arial", 10, "bold")).pack(side=tk.LEFT, padx=10)
-        tk.Button(frame_marcador, text="+1", command=self.app.sumar_gol_local).pack(side=tk.LEFT)
-        tk.Button(frame_marcador, text="-1", command=self.app.restar_gol_local).pack(side=tk.LEFT)
-        
-        tk.Label(frame_marcador, text=" | Visita", bg="lightgray", font=("Arial", 10, "bold")).pack(side=tk.LEFT, padx=10)
-        tk.Button(frame_marcador, text="+1", command=self.app.sumar_gol_visita).pack(side=tk.LEFT)
-        tk.Button(frame_marcador, text="-1", command=self.app.restar_gol_visita).pack(side=tk.LEFT)
-
-        # --- Fila 5: Otros ---
-        tk.Button(self.frame_controles, text="🔄 Reiniciar Juego", command=self.app.reiniciar_juego, bg="#ffcccc").pack(pady=5)
-        tk.Button(self.frame_controles, text="🖼️ Cambiar Fondo", command=self.cambiar_fondo, bg="#ccffcc").pack(pady=5)
-
-    def abrir_dialogo_tiempo(self):
-        """Crea una ventana emergente para ajustar el tiempo exacto."""
-        dialogo = tk.Toplevel(self.master)
-        dialogo.title("Ajustar Cronómetro")
-        dialogo.geometry("250x220")
-        dialogo.attributes('-topmost', True)
-        dialogo.resizable(False, False)
-
-        tk.Label(dialogo, text="Minuto:").pack()
-        ent_min = tk.Entry(dialogo, justify='center')
-        ent_min.insert(0, "0")
-        ent_min.pack()
-
-        tk.Label(dialogo, text="Segundo:").pack()
-        ent_seg = tk.Entry(dialogo, justify='center')
-        ent_seg.insert(0, "00")
-        ent_seg.pack()
-
-        tk.Label(dialogo, text="Periodo (1 o 2):").pack()
-        ent_per = tk.Entry(dialogo, justify='center')
-        ent_per.insert(0, str(self.app.match_half))
-        ent_per.pack()
-
-        def aplicar():
-            try:
-                m, s, p = int(ent_min.get()), int(ent_seg.get()), int(ent_per.get())
-                self.app.pausar_tiempo()
-                self.app.set_tiempo_especifico(m, s, p)
-                dialogo.destroy()
-            except ValueError:
-                messagebox.showerror("Error", "Ingresa solo números válidos")
-
-        tk.Button(dialogo, text="Aplicar Cambios", command=aplicar, bg="green", fg="white").pack(pady=10)
-
-    def cambiar_fondo(self):
-        ruta = filedialog.askopenfilename(filetypes=[("Imágenes", "*.png;*.jpg;*.jpeg;*.bmp")])
-        if ruta: self.app.actualizar_fondo_archivo(ruta)
-
-    def cerrar_pizarra(self):
-        self.app.master.destroy()
-
-# =========================================================
-# CLASE 2: PIZARRA (LÓGICA Y VISUALIZACIÓN)
-# =========================================================
-class PizarraFutbol:
-    def __init__(self, master):
-        self.master = master
-        self.master.title("Pizarra de Fútbol")
-        self.master.geometry("800x600+100+100")
-        
-        # Variables de estado
         self.running = False
         self.start_time = 0.0
         self.elapsed_time = 0.0 
@@ -135,65 +194,65 @@ class PizarraFutbol:
         self.marcador_visita_str = "0"
         self.tiempo_periodo_str = "1T"
         
-        self.canvas = tk.Canvas(master, bg="#006400", highlightthickness=0)
-        self.canvas.pack(fill=tk.BOTH, expand=True)
-
-        # Carga de Imagen
-        self.background_img_pil = None
-        self.background_img_tk = None
+        self.background_img = None
+        
         try:
             path = resource_path("background.png")
             if os.path.exists(path):
-                self.background_img_pil = Image.open(path)
-        except: pass
+                self.background_img = QPixmap(path)
+        except:
+            pass
 
-        self.master.bind("<Configure>", self.on_resize)
-        self.draw_elements()
+        self.timer = QTimer()
+        self.timer.timeout.connect(self.actualizar_tiempo)
 
-    def set_tiempo_especifico(self, min, seg, per):
-        """Ajusta el tiempo exacto solicitado."""
-        self.match_half = per
-        self.tiempo_periodo_str = "FIN" if per > 2 else f"{per}T"
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
         
-        # Si es 2T, internamente el reloj corre desde 0 pero muestra +45
-        min_interno = min if per == 1 else min - 45
-        self.elapsed_time = max(0, (min_interno * 60) + seg)
-        self.tiempo_str = f"{min:02d}:{seg:02d}"
+        w, h = self.width(), self.height()
         
-        self.canvas.delete("all")
-        self.draw_elements()
-
-    def on_resize(self, event):
-        if event.widget == self.master:
-            self.canvas.delete("all")
-            self.draw_elements()
-            
-    def draw_elements(self):
-        w, h = self.master.winfo_width(), self.master.winfo_height()
+        if self.background_img and not self.background_img.isNull():
+            painter.drawPixmap(0, 0, w, h, self.background_img.scaled(w, h, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation))
+        else:
+            painter.fillRect(0, 0, w, h, QColor("#006400"))
+        
         scale = min(w/800, h/600)
         
         def ds_x(x): return int(x * scale + (w - 800 * scale) / 2)
         def ds_y(y): return int(y * scale + (h - 600 * scale) / 2)
         def ds_f(s): return max(10, int(s * scale))
+        
+        font_periodo = QFont("Arial", ds_f(30), QFont.Bold)
+        font_marcador = QFont("Arial", ds_f(120), QFont.Bold)
+        font_tiempo = QFont("Arial", ds_f(60), QFont.Bold)
+        
+        painter.setFont(font_periodo)
+        painter.setPen(Qt.white)
+        painter.drawText(ds_x(400), ds_y(220), self.tiempo_periodo_str)
+        
+        painter.setFont(font_marcador)
+        painter.drawText(ds_x(285), ds_y(300), self.marcador_local_str)
+        painter.drawText(ds_x(400), ds_y(300), "-")
+        painter.drawText(ds_x(515), ds_y(300), self.marcador_visita_str)
+        
+        painter.setFont(font_tiempo)
+        painter.drawText(ds_x(400), ds_y(430), self.tiempo_str)
 
-        if self.background_img_pil:
-            resized = self.background_img_pil.resize((w, h), Image.LANCZOS)
-            self.background_img_tk = ImageTk.PhotoImage(resized)
-            self.canvas.create_image(w/2, h/2, image=self.background_img_tk)
-
-        self.id_periodo = self.canvas.create_text(ds_x(400), ds_y(220), text=self.tiempo_periodo_str, 
-                                                 font=("Arial", ds_f(30), "bold"), fill="white")
-        self.id_marcador_local = self.canvas.create_text(ds_x(285), ds_y(300), text=self.marcador_local_str, 
-                                                         font=("Arial", ds_f(120), "bold"), fill="white")
-        self.canvas.create_text(ds_x(400), ds_y(300), text="-", font=("Arial", ds_f(120), "bold"), fill="white")
-        self.id_marcador_visita = self.canvas.create_text(ds_x(515), ds_y(300), text=self.marcador_visita_str, 
-                                                          font=("Arial", ds_f(120), "bold"), fill="white")
-        self.id_tiempo = self.canvas.create_text(ds_x(400), ds_y(430), text=self.tiempo_str, 
-                                                 font=("Arial", ds_f(60), "bold"), fill="white")
+    def set_tiempo_especifico(self, min, seg, per):
+        self.match_half = per
+        self.tiempo_periodo_str = "FIN" if per > 2 else f"{per}T"
+        
+        min_interno = min if per == 1 else min - 45
+        self.elapsed_time = max(0, (min_interno * 60) + seg)
+        self.tiempo_str = f"{min:02d}:{seg:02d}"
+        
+        self.update()
 
     def actualizar_tiempo(self):
         if self.running:
-            diff = self.elapsed_time + (time() - self.start_time)
+            import time
+            diff = self.elapsed_time + (time.time() - self.start_time)
             mins = int(diff // 60)
             secs = int(diff % 60)
             
@@ -203,80 +262,280 @@ class PizarraFutbol:
                 self.detener_automaticamente()
             else:
                 self.tiempo_str = f"{disp_mins:02d}:{secs:02d}"
-                self.canvas.itemconfig(self.id_tiempo, text=self.tiempo_str)
-                self.timer = self.master.after(1000, self.actualizar_tiempo)
+                self.update()
 
     def iniciar_tiempo(self):
+        import time
         if not self.running:
             self.running = True
-            self.start_time = time()
-            self.actualizar_tiempo()
-            app_control.btn_iniciar.config(state=tk.DISABLED)
-            app_control.btn_pausar.config(state=tk.NORMAL)
+            self.start_time = time.time()
+            self.timer.start(1000)
 
     def pausar_tiempo(self):
+        import time
         if self.running:
             self.running = False
-            self.elapsed_time += (time() - self.start_time)
-            try: self.master.after_cancel(self.timer)
-            except: pass
-            app_control.btn_iniciar.config(state=tk.NORMAL)
-            app_control.btn_pausar.config(state=tk.DISABLED)
-            app_control.btn_siguiente_periodo.config(state=tk.NORMAL)
+            self.elapsed_time += (time.time() - self.start_time)
+            self.timer.stop()
 
     def detener_automaticamente(self):
         self.pausar_tiempo()
         self.tiempo_str = "45:00" if self.match_half == 1 else "90:00"
-        self.canvas.itemconfig(self.id_tiempo, text=self.tiempo_str)
+        self.update()
 
     def avanzar_periodo(self):
         if self.match_half == 1:
             self.match_half = 2
-            self.tiempo_periodo_str, self.tiempo_str, self.elapsed_time = "2T", "45:00", 0.0
+            self.tiempo_periodo_str = "2T"
+            self.tiempo_str = "45:00"
+            self.elapsed_time = 0.0
         else:
-            self.tiempo_periodo_str, self.tiempo_str = "FIN", "90:00"
-        self.canvas.itemconfig(self.id_periodo, text=self.tiempo_periodo_str)
-        self.canvas.itemconfig(self.id_tiempo, text=self.tiempo_str)
+            self.tiempo_periodo_str = "FIN"
+            self.tiempo_str = "90:00"
+        self.update()
 
     def reiniciar_juego(self):
         self.pausar_tiempo()
-        self.elapsed_time, self.match_half = 0.0, 1
-        self.tiempo_str, self.marcador_local_str, self.marcador_visita_str, self.tiempo_periodo_str = "00:00", "0", "0", "1T"
-        self.canvas.delete("all")
-        self.draw_elements()
+        self.elapsed_time = 0.0
+        self.match_half = 1
+        self.tiempo_str = "00:00"
+        self.marcador_local_str = "0"
+        self.marcador_visita_str = "0"
+        self.tiempo_periodo_str = "1T"
+        self.update()
 
     def maximizar_pizarra(self):
-        state = not self.master.attributes('-fullscreen')
-        self.master.attributes('-fullscreen', state)
-        self.master.overrideredirect(state)
-        app_control.btn_maximizar.config(text="🗗 Restaurar" if state else "🖥️ Full Screen")
+        if self.isFullScreen():
+            self.showNormal()
+        else:
+            self.showFullScreen()
 
     def actualizar_fondo_archivo(self, ruta):
-        self.background_img_pil = Image.open(ruta)
-        self.on_resize(None)
+        self.background_img = QPixmap(ruta)
+        self.update()
 
     def sumar_gol_local(self):
         self.marcador_local_str = str(int(self.marcador_local_str) + 1)
-        self.canvas.itemconfig(self.id_marcador_local, text=self.marcador_local_str)
+        self.update()
 
     def restar_gol_local(self):
         val = max(0, int(self.marcador_local_str) - 1)
         self.marcador_local_str = str(val)
-        self.canvas.itemconfig(self.id_marcador_local, text=self.marcador_local_str)
+        self.update()
 
     def sumar_gol_visita(self):
         self.marcador_visita_str = str(int(self.marcador_visita_str) + 1)
-        self.canvas.itemconfig(self.id_marcador_visita, text=self.marcador_visita_str)
+        self.update()
 
     def restar_gol_visita(self):
         val = max(0, int(self.marcador_visita_str) - 1)
         self.marcador_visita_str = str(val)
-        self.canvas.itemconfig(self.id_marcador_visita, text=self.marcador_visita_str)
+        self.update()
+
+
+class ControlPanelWindow(QWidget):
+    def __init__(self, pizarra_widget):
+        super().__init__()
+        self.pizarra = pizarra_widget
+        self.setWindowTitle("Control de Pizarra")
+        self.setGeometry(50, 50, 420, 520)
+        self.setWindowFlags(self.windowFlags() | Qt.WindowStaysOnTopHint)
+        
+        layout = QVBoxLayout()
+        layout.setSpacing(15)
+        layout.setContentsMargins(20, 20, 20, 20)
+        
+        titulo = QLabel("⚽ Panel de Control")
+        titulo.setObjectName("lbl_titulo")
+        titulo.setAlignment(Qt.AlignCenter)
+        layout.addWidget(titulo)
+        
+        grupo_visualizacion = QGroupBox("Visualización")
+        vis_layout = QHBoxLayout()
+        
+        self.btn_maximizar = QPushButton("🖥 Full Screen")
+        self.btn_maximizar.setObjectName("btn_maximizar")
+        self.btn_maximizar.clicked.connect(self.pizarra.maximizar_pizarra)
+        
+        self.btn_cerrar = QPushButton("✖ Cerrar")
+        self.btn_cerrar.setObjectName("btn_cerrar")
+        self.btn_cerrar.clicked.connect(self.cerrar_pizarra)
+        
+        vis_layout.addWidget(self.btn_maximizar)
+        vis_layout.addWidget(self.btn_cerrar)
+        grupo_visualizacion.setLayout(vis_layout)
+        layout.addWidget(grupo_visualizacion)
+        
+        grupo_tiempo = QGroupBox("Cronómetro")
+        tiempo_layout = QHBoxLayout()
+        tiempo_layout.setSpacing(10)
+        
+        self.btn_iniciar = QPushButton("▶ Iniciar")
+        self.btn_iniciar.setObjectName("btn_iniciar")
+        self.btn_iniciar.clicked.connect(self.pizarra.iniciar_tiempo)
+        
+        self.btn_pausar = QPushButton("⏸ Pausar")
+        self.btn_pausar.setObjectName("btn_pausar")
+        self.btn_pausar.clicked.connect(self.pausar_tiempo)
+        self.btn_pausar.setEnabled(False)
+        
+        tiempo_layout.addWidget(self.btn_iniciar)
+        tiempo_layout.addWidget(self.btn_pausar)
+        grupo_tiempo.setLayout(tiempo_layout)
+        layout.addWidget(grupo_tiempo)
+        
+        grupo_ajustes = QGroupBox("Ajustes")
+        ajustes_layout = QHBoxLayout()
+        ajustes_layout.setSpacing(10)
+        
+        self.btn_ajustar_manual = QPushButton("⏱ Ajustar Tiempo")
+        self.btn_ajustar_manual.clicked.connect(self.abrir_dialogo_tiempo)
+        
+        self.btn_siguiente_periodo = QPushButton("⏭ Sig. Periodo")
+        self.btn_siguiente_periodo.clicked.connect(self.pizarra.avanzar_periodo)
+        self.btn_siguiente_periodo.setEnabled(False)
+        
+        ajustes_layout.addWidget(self.btn_ajustar_manual)
+        ajustes_layout.addWidget(self.btn_siguiente_periodo)
+        grupo_ajustes.setLayout(ajustes_layout)
+        layout.addWidget(grupo_ajustes)
+        
+        grupo_marcador = QGroupBox("Marcador")
+        marcador_layout = QVBoxLayout()
+        marcador_layout.setSpacing(10)
+        
+        fila_local = QHBoxLayout()
+        lbl_local = QLabel("🏠 Local")
+        lbl_local.setObjectName("lbl_equipo_local")
+        
+        btn_local_mas = QPushButton("+1")
+        btn_local_mas.setObjectName("btn_mas")
+        btn_local_mas.clicked.connect(self.pizarra.sumar_gol_local)
+        
+        btn_local_menos = QPushButton("-1")
+        btn_local_menos.setObjectName("btn_menos")
+        btn_local_menos.clicked.connect(self.pizarra.restar_gol_local)
+        
+        fila_local.addWidget(lbl_local)
+        fila_local.addStretch()
+        fila_local.addWidget(btn_local_menos)
+        fila_local.addWidget(btn_local_mas)
+        marcador_layout.addLayout(fila_local)
+        
+        fila_visita = QHBoxLayout()
+        lbl_visita = QLabel("✈ Visita")
+        lbl_visita.setObjectName("lbl_equipo_visita")
+        
+        btn_visita_mas = QPushButton("+1")
+        btn_visita_mas.setObjectName("btn_mas")
+        btn_visita_mas.clicked.connect(self.pizarra.sumar_gol_visita)
+        
+        btn_visita_menos = QPushButton("-1")
+        btn_visita_menos.setObjectName("btn_menos")
+        btn_visita_menos.clicked.connect(self.pizarra.restar_gol_visita)
+        
+        fila_visita.addWidget(lbl_visita)
+        fila_visita.addStretch()
+        fila_visita.addWidget(btn_visita_menos)
+        fila_visita.addWidget(btn_visita_mas)
+        marcador_layout.addLayout(fila_visita)
+        
+        grupo_marcador.setLayout(marcador_layout)
+        layout.addWidget(grupo_marcador)
+        
+        btn_reiniciar = QPushButton("🔄 Reiniciar Juego")
+        btn_reiniciar.setObjectName("btn_reiniciar")
+        btn_reiniciar.clicked.connect(self.pizarra.reiniciar_juego)
+        layout.addWidget(btn_reiniciar)
+        
+        btn_cambiar_fondo = QPushButton("🖼 Cambiar Fondo")
+        btn_cambiar_fondo.setObjectName("btn_fondo")
+        btn_cambiar_fondo.clicked.connect(self.cambiar_fondo)
+        layout.addWidget(btn_cambiar_fondo)
+        
+        layout.addStretch()
+        
+        self.setLayout(layout)
+
+    def pausar_tiempo(self):
+        self.pizarra.pausar_tiempo()
+        self.btn_iniciar.setEnabled(True)
+        self.btn_pausar.setEnabled(False)
+        self.btn_siguiente_periodo.setEnabled(True)
+
+    def iniciar_tiempo_ui(self):
+        self.btn_iniciar.setEnabled(False)
+        self.btn_pausar.setEnabled(True)
+
+    def abrir_dialogo_tiempo(self):
+        dialogo = QDialog(self)
+        dialogo.setWindowTitle("Ajustar Cronómetro")
+        dialogo.setFixedSize(280, 260)
+        dialogo.setWindowFlags(dialogo.windowFlags() | Qt.WindowStaysOnTopHint)
+        
+        layout = QVBoxLayout()
+        layout.setSpacing(12)
+        
+        layout.addWidget(QLabel("Minuto:"))
+        ent_min = QLineEdit()
+        ent_min.setText("0")
+        ent_min.setAlignment(Qt.AlignCenter)
+        layout.addWidget(ent_min)
+        
+        layout.addWidget(QLabel("Segundo:"))
+        ent_seg = QLineEdit()
+        ent_seg.setText("00")
+        ent_seg.setAlignment(Qt.AlignCenter)
+        layout.addWidget(ent_seg)
+        
+        layout.addWidget(QLabel("Periodo (1 o 2):"))
+        ent_per = QLineEdit()
+        ent_per.setText(str(self.pizarra.match_half))
+        ent_per.setAlignment(Qt.AlignCenter)
+        layout.addWidget(ent_per)
+        
+        btn_aplicar = QPushButton("✓ Aplicar Cambios")
+        btn_aplicar.setObjectName("btn_iniciar")
+        
+        def aplicar():
+            try:
+                m = int(ent_min.text())
+                s = int(ent_seg.text())
+                p = int(ent_per.text())
+                self.pizarra.pausar_tiempo()
+                self.pizarra.set_tiempo_especifico(m, s, p)
+                dialogo.accept()
+            except ValueError:
+                QMessageBox.critical(dialogo, "Error", "Ingresa solo números válidos")
+        
+        btn_aplicar.clicked.connect(aplicar)
+        layout.addWidget(btn_aplicar)
+        
+        dialogo.setLayout(layout)
+        dialogo.exec_()
+
+    def cambiar_fondo(self):
+        ruta, _ = QFileDialog.getOpenFileName(self, "Seleccionar fondo", "", "Imágenes (*.png *.jpg *.jpeg *.bmp)")
+        if ruta:
+            self.pizarra.actualizar_fondo_archivo(ruta)
+
+    def cerrar_pizarra(self):
+        self.pizarra.close()
+
 
 if __name__ == '__main__':
-    root_pizarra = tk.Tk()
-    app_pizarra = PizarraFutbol(root_pizarra)
-    root_control = tk.Toplevel(root_pizarra) 
-    app_control = ControlPanel(root_control, app_pizarra)
-    root_control.protocol("WM_DELETE_WINDOW", lambda: root_pizarra.destroy())
-    root_pizarra.mainloop()
+    app = QApplication(sys.argv)
+    app.setStyleSheet(ESTILOS)
+    
+    pizarra = PizarraWidget()
+    control = ControlPanelWindow(pizarra)
+    
+    control.btn_iniciar.clicked.connect(control.iniciar_tiempo_ui)
+    control.btn_pausar.clicked.connect(control.pausar_tiempo)
+    
+    pizarra.show()
+    control.show()
+    
+    control.destroyed.connect(lambda: pizarra.close())
+    
+    sys.exit(app.exec_())

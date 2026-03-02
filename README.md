@@ -1,6 +1,6 @@
 # Pizarra de Fútbol FVF
 
-Aplicación de pizarra electrónica para partidos de fútbol, desarrollada en Python con tkinter.
+Aplicación de pizarra electrónica para partidos de fútbol, desarrollada en Python con PyQt5.
 
 ## Características
 
@@ -14,12 +14,13 @@ Aplicación de pizarra electrónica para partidos de fútbol, desarrollada en Py
 ## Requisitos
 
 - Python 3.x
+- PyQt5
 - Pillow (PIL)
 
 ## Instalación
 
 ```bash
-pip install Pillow
+pip install PyQt5 Pillow
 ```
 
 ## Ejecución
