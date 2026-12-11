@@ -3,9 +3,16 @@ import os
 import time
 from PyQt5.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout,
                              QPushButton, QLabel, QDialog, QLineEdit,
-                             QFileDialog, QMessageBox, QGroupBox)
+                             QFileDialog, QMessageBox, QGroupBox, QComboBox)
 from PyQt5.QtCore import QTimer, Qt, QRect, pyqtSignal
 from PyQt5.QtGui import QPainter, QFont, QPixmap, QColor, QRegion
+
+
+CATEGORIAS = (
+    ("Sub 15", 35),
+    ("Sub 16", 40),
+    ("Otras categorías", 45),
+)
 
 
 def resource_path(relative_path):
@@ -151,6 +158,25 @@ QLineEdit:focus {
     border-color: #89b4fa;
 }
 
+QComboBox {
+    background-color: #313244;
+    border: 2px solid #45475a;
+    border-radius: 6px;
+    padding: 8px;
+    color: #cdd6f4;
+    font-size: 13px;
+}
+
+QComboBox:focus {
+    border-color: #89b4fa;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #313244;
+    color: #cdd6f4;
+    selection-background-color: #45475a;
+}
+
 QLabel {
     color: #cdd6f4;
 }
@@ -182,6 +208,7 @@ QDialog {
 class PizarraWidget(QWidget):
     cronometro_cambiado = pyqtSignal(bool)
     periodo_cambiado = pyqtSignal(int)
+    categoria_cambiada = pyqtSignal(str, int)
 
     def __init__(self):
         super().__init__()
@@ -192,7 +219,9 @@ class PizarraWidget(QWidget):
         self.control_window = None
         self.running = False
         self.start_time = 0.0
-        self.elapsed_time = 0.0 
+        self.elapsed_time = 0.0
+        self.categoria = "Otras categorías"
+        self.minutos_por_tiempo = 45
         self.match_half = 1
         self.tiempo_str = "00:00"
         self.marcador_local_str = "0"
@@ -265,20 +294,53 @@ class PizarraWidget(QWidget):
         dibujar_centrado(self.tiempo_str, 370, 90,
                          QFont("Arial", ds_f(60), QFont.Bold))
 
+    def set_categoria(self, nombre, minutos):
+        try:
+            minutos = int(minutos)
+        except (TypeError, ValueError):
+            raise ValueError("La duración del tiempo debe ser un número entero")
+        if minutos <= 0:
+            raise ValueError("La duración del tiempo debe ser mayor que cero")
+
+        if nombre == self.categoria and minutos == self.minutos_por_tiempo:
+            return
+
+        self.pausar_tiempo()
+        self.categoria = nombre
+        self.minutos_por_tiempo = minutos
+
+        limite = minutos * 60
+        if self.match_half >= 3:
+            self.elapsed_time = limite
+            self.tiempo_str = f"{2 * minutos:02d}:00"
+        else:
+            self.elapsed_time = min(self.elapsed_time, limite)
+            mins = int(self.elapsed_time // 60)
+            secs = int(self.elapsed_time % 60)
+            offset = minutos if self.match_half == 2 else 0
+            self.tiempo_str = f"{mins + offset:02d}:{secs:02d}"
+
+        self.categoria_cambiada.emit(nombre, minutos)
+        self.periodo_cambiado.emit(self.match_half)
+        self.update()
+
     def set_tiempo_especifico(self, minuto, segundo, periodo):
+        limite = self.minutos_por_tiempo
         if periodo not in (1, 2):
             raise ValueError("El periodo debe ser 1 o 2")
         if not 0 <= segundo <= 59:
             raise ValueError("Los segundos deben estar entre 0 y 59")
-        if periodo == 1 and not 0 <= minuto <= 45:
-            raise ValueError("En el 1er tiempo el minuto debe estar entre 0 y 45")
-        if periodo == 2 and not 45 <= minuto <= 90:
-            raise ValueError("En el 2do tiempo el minuto debe estar entre 45 y 90")
+        if periodo == 1 and not 0 <= minuto <= limite:
+            raise ValueError(
+                f"En el 1er tiempo el minuto debe estar entre 0 y {limite}")
+        if periodo == 2 and not limite <= minuto <= 2 * limite:
+            raise ValueError(
+                f"En el 2do tiempo el minuto debe estar entre {limite} y {2 * limite}")
 
         self.match_half = periodo
         self.tiempo_periodo_str = f"{periodo}T"
 
-        min_interno = minuto if periodo == 1 else minuto - 45
+        min_interno = minuto if periodo == 1 else minuto - limite
         self.elapsed_time = (min_interno * 60) + segundo
         self.tiempo_str = f"{minuto:02d}:{segundo:02d}"
 
@@ -293,9 +355,10 @@ class PizarraWidget(QWidget):
         mins = int(diff // 60)
         secs = int(diff % 60)
 
-        disp_mins = mins + 45 if self.match_half == 2 else mins
+        limite = self.minutos_por_tiempo
+        disp_mins = mins + limite if self.match_half == 2 else mins
 
-        if mins >= 45:
+        if mins >= limite:
             self.detener_automaticamente()
         else:
             self.tiempo_str = f"{disp_mins:02d}:{secs:02d}"
@@ -318,7 +381,11 @@ class PizarraWidget(QWidget):
 
     def detener_automaticamente(self):
         self.pausar_tiempo()
-        self.tiempo_str = "45:00" if self.match_half == 1 else "90:00"
+        limite = self.minutos_por_tiempo
+        if self.match_half == 1:
+            self.tiempo_str = f"{limite:02d}:00"
+        else:
+            self.tiempo_str = f"{2 * limite:02d}:00"
         self.update()
 
     def avanzar_periodo(self):
@@ -326,16 +393,17 @@ class PizarraWidget(QWidget):
             return
 
         self.pausar_tiempo()
+        limite = self.minutos_por_tiempo
         if self.match_half == 1:
             self.match_half = 2
             self.tiempo_periodo_str = "2T"
-            self.tiempo_str = "45:00"
+            self.tiempo_str = f"{limite:02d}:00"
             self.elapsed_time = 0.0
         else:
             self.match_half = 3
             self.tiempo_periodo_str = "FIN"
-            self.tiempo_str = "90:00"
-            self.elapsed_time = 45 * 60
+            self.tiempo_str = f"{2 * limite:02d}:00"
+            self.elapsed_time = limite * 60
 
         self.periodo_cambiado.emit(self.match_half)
         self.update()
@@ -429,8 +497,8 @@ class ControlPanelWindow(QWidget):
         self.setWindowFlags(self.windowFlags() | Qt.WindowStaysOnTopHint)
         
         layout = QVBoxLayout()
-        layout.setSpacing(15)
-        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(10)
+        layout.setContentsMargins(15, 15, 15, 15)
         
         titulo = QLabel("⚽ Panel de Control")
         titulo.setObjectName("lbl_titulo")
@@ -452,21 +520,43 @@ class ControlPanelWindow(QWidget):
         vis_layout.addWidget(self.btn_cerrar)
         grupo_visualizacion.setLayout(vis_layout)
         layout.addWidget(grupo_visualizacion)
-        
+
         grupo_tiempo = QGroupBox("Cronómetro")
-        tiempo_layout = QHBoxLayout()
-        tiempo_layout.setSpacing(10)
-        
+        tiempo_layout = QVBoxLayout()
+        tiempo_layout.setSpacing(8)
+
+        fila_categoria = QHBoxLayout()
+        fila_categoria.setSpacing(10)
+
+        lbl_categoria = QLabel("Categoría:")
+        self.combo_categoria = QComboBox()
+        for nombre, minutos in CATEGORIAS:
+            self.combo_categoria.addItem(f"{nombre} · {minutos} min", minutos)
+
+        indice_actual = next(
+            (i for i, (_, minutos) in enumerate(CATEGORIAS)
+             if minutos == self.pizarra.minutos_por_tiempo), 0)
+        self.combo_categoria.setCurrentIndex(indice_actual)
+        self.combo_categoria.currentIndexChanged.connect(self.cambiar_categoria)
+
+        fila_categoria.addWidget(lbl_categoria)
+        fila_categoria.addWidget(self.combo_categoria, 1)
+        tiempo_layout.addLayout(fila_categoria)
+
+        fila_botones = QHBoxLayout()
+        fila_botones.setSpacing(10)
+
         self.btn_iniciar = QPushButton("▶ Iniciar")
         self.btn_iniciar.setObjectName("btn_iniciar")
         self.btn_iniciar.clicked.connect(self.pizarra.iniciar_tiempo)
-        
+
         self.btn_pausar = QPushButton("⏸ Pausar")
         self.btn_pausar.setObjectName("btn_pausar")
         self.btn_pausar.clicked.connect(self.pizarra.pausar_tiempo)
-        
-        tiempo_layout.addWidget(self.btn_iniciar)
-        tiempo_layout.addWidget(self.btn_pausar)
+
+        fila_botones.addWidget(self.btn_iniciar)
+        fila_botones.addWidget(self.btn_pausar)
+        tiempo_layout.addLayout(fila_botones)
         grupo_tiempo.setLayout(tiempo_layout)
         layout.addWidget(grupo_tiempo)
         
@@ -565,6 +655,7 @@ class ControlPanelWindow(QWidget):
 
         self.pizarra.cronometro_cambiado.connect(self.actualizar_estado_botones)
         self.pizarra.periodo_cambiado.connect(self.actualizar_estado_botones)
+        self.pizarra.categoria_cambiada.connect(self.sincronizar_categoria)
         self.actualizar_estado_botones()
 
     def actualizar_estado_botones(self, *_):
@@ -573,6 +664,21 @@ class ControlPanelWindow(QWidget):
         self.btn_iniciar.setEnabled(not en_marcha and not finalizado)
         self.btn_pausar.setEnabled(en_marcha)
         self.btn_siguiente_periodo.setEnabled(not en_marcha and not finalizado)
+
+    def cambiar_categoria(self, index):
+        if not 0 <= index < len(CATEGORIAS):
+            return
+        nombre, minutos = CATEGORIAS[index]
+        self.pizarra.set_categoria(nombre, minutos)
+
+    def sincronizar_categoria(self, nombre, minutos):
+        indice = next(
+            (i for i, (n, m) in enumerate(CATEGORIAS)
+             if n == nombre and m == minutos), -1)
+        if indice >= 0 and indice != self.combo_categoria.currentIndex():
+            self.combo_categoria.blockSignals(True)
+            self.combo_categoria.setCurrentIndex(indice)
+            self.combo_categoria.blockSignals(False)
 
     def closeEvent(self, event):
         if not self._cerrando:
@@ -583,12 +689,18 @@ class ControlPanelWindow(QWidget):
     def abrir_dialogo_tiempo(self):
         dialogo = QDialog(self)
         dialogo.setWindowTitle("Ajustar Cronómetro")
-        dialogo.setFixedSize(280, 260)
+        dialogo.setFixedSize(280, 300)
         dialogo.setWindowFlags(dialogo.windowFlags() | Qt.WindowStaysOnTopHint)
-        
+
         layout = QVBoxLayout()
-        layout.setSpacing(12)
-        
+        layout.setSpacing(10)
+
+        info_categoria = QLabel(
+            f"{self.pizarra.categoria} · "
+            f"{self.pizarra.minutos_por_tiempo} min por tiempo")
+        info_categoria.setAlignment(Qt.AlignCenter)
+        layout.addWidget(info_categoria)
+
         layout.addWidget(QLabel("Minuto:"))
         ent_min = QLineEdit()
         ent_min.setText("0")
@@ -603,7 +715,8 @@ class ControlPanelWindow(QWidget):
         
         layout.addWidget(QLabel("Periodo (1 o 2):"))
         ent_per = QLineEdit()
-        ent_per.setText(str(self.pizarra.match_half))
+        periodo_actual = self.pizarra.match_half
+        ent_per.setText(str(periodo_actual if periodo_actual in (1, 2) else 1))
         ent_per.setAlignment(Qt.AlignCenter)
         layout.addWidget(ent_per)
         

@@ -5,6 +5,7 @@ Aplicación de pizarra electrónica para partidos de fútbol, desarrollada en Py
 ## Características
 
 - **Control de tiempo**: Cronómetro con botones de iniciar, pausar y avanzar periodo
+- **Categorías**: Sub 15 (35 min por tiempo), Sub 16 (40 min) y demás categorías (45 min)
 - **Marcador**: Control de goles para equipo local y visita
 - **Periodos**: Soporte para 1er tiempo, 2do tiempo y final
 - **Pantalla completa**: Modo fullscreen para proyección
@@ -72,6 +73,7 @@ También se puede ejecutar directamente sin activarlo:
 
 ### Controles
 
+- **Categoría del partido**: Elige Sub 15 (35 min), Sub 16 (40 min) u Otras categorías (45 min)
 - **Iniciar/Pausar**: Controla el cronómetro
 - **Sig. Periodo**: Avanza al siguiente tiempo (1T → 2T → FIN)
 - **+1 / -1**: Incrementa o decrementa goles
@@ -81,7 +83,7 @@ También se puede ejecutar directamente sin activarlo:
 - **Quitar**: Elimina ambos logos
 - **Reiniciar Juego**: Resetea marcador y tiempo (mantiene los logos)
 
-El cronómetro se detiene automáticamente al llegar al minuto 45 de cada tiempo.
+El cronómetro se detiene automáticamente al terminar cada tiempo según la categoría seleccionada (35, 40 o 45 minutos).
 
 ## Compilar ejecutable (Windows)
 
